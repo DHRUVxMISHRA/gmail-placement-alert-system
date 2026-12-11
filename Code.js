@@ -168,3 +168,10 @@ function sendWhatsAppMessage(message) {
 
   return statusCode;
 }
+
+function testWhatsAppMessage() {
+
+  const message = "Hello! This is a test notification from my Gmail Placement Alert System.";
+
+  sendWhatsAppMessage(message);
+}
