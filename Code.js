@@ -36,6 +36,16 @@ function checkPlacementEmails() {
     "personal interview"
   ];
 
+  // Retrieve previously processed email IDs
+const properties = PropertiesService.getScriptProperties();
+
+const processedIds = JSON.parse(
+  properties.getProperty("PROCESSED_PLACEMENT_EMAIL_IDS") || "[]"
+);
+
+const processedSet = new Set(processedIds);
+
+
   Logger.log("Checking placement-related emails...");
   Logger.log("Total email threads found: " + threads.length);
 
@@ -45,6 +55,13 @@ function checkPlacementEmails() {
     const messages = thread.getMessages();
 
     messages.forEach(message => {
+
+      const messageId = message.getId();
+
+  // Skip emails that have already been processed
+   if (processedSet.has(messageId)) {
+   return;
+  }
 
       const subject = message.getSubject().toLowerCase();
       const body = message.getPlainBody().toLowerCase();
@@ -70,10 +87,20 @@ function checkPlacementEmails() {
         Logger.log("Matched keyword: " + matchedKeyword);
         Logger.log("Date: " + message.getDate());
 
+        // Mark the email as processed
+       processedIds.push(messageId);
+       processedSet.add(messageId);
       }
 
     });
 
   });
 
+  // Retain only the latest 200 processed email IDs
+  const recentIds = processedIds.slice(-200);
+
+  properties.setProperty(
+  "PROCESSED_PLACEMENT_EMAIL_IDS",
+  JSON.stringify(recentIds)
+);
 }
