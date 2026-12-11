@@ -87,9 +87,22 @@ const processedSet = new Set(processedIds);
         Logger.log("Matched keyword: " + matchedKeyword);
         Logger.log("Date: " + message.getDate());
 
-        // Mark the email as processed
-       processedIds.push(messageId);
-       processedSet.add(messageId);
+       // Prepare WhatsApp notification
+        const notification =
+          "🚨 PLACEMENT ALERT 🚨\n\n" +
+          "Subject: " + message.getSubject() + "\n" +
+          "Sender: " + message.getFrom() + "\n" +
+          "Matched Keyword: " + matchedKeyword + "\n" +
+          "Date: " + message.getDate();
+
+        // Send WhatsApp notification
+        sendWhatsAppMessage(notification);
+
+        // Mark email as processed only after successful sending
+        processedIds.push(messageId);
+        processedSet.add(messageId);
+
+        Logger.log("WhatsApp notification sent successfully!");
       }
 
     });
@@ -103,4 +116,55 @@ const processedSet = new Set(processedIds);
   "PROCESSED_PLACEMENT_EMAIL_IDS",
   JSON.stringify(recentIds)
 );
+}
+
+
+function sendWhatsAppMessage(message) {
+
+  // Retrieve WhatsApp credentials from Script Properties
+  const properties = PropertiesService.getScriptProperties();
+
+  const accessToken = properties.getProperty("WHATSAPP_ACCESS_TOKEN");
+  const phoneNumberId = properties.getProperty("WHATSAPP_PHONE_NUMBER_ID");
+  const recipientNumber = properties.getProperty("WHATSAPP_RECIPIENT_NUMBER");
+
+  // WhatsApp Cloud API endpoint
+  const url = `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`;
+
+  // Prepare request payload
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: recipientNumber,
+    type: "text",
+    text: {
+      preview_url: false,
+      body: message
+    }
+  };
+
+  // Configure HTTP request
+  const options = {
+    method: "post",
+    contentType: "application/json",
+    headers: {
+      Authorization: `Bearer ${accessToken}`
+    },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  };
+
+  // Send WhatsApp message
+  const response = UrlFetchApp.fetch(url, options);
+
+  Logger.log("WhatsApp API Status: " + response.getResponseCode());
+  Logger.log("WhatsApp API Response: " + response.getContentText());
+
+  const statusCode = response.getResponseCode();
+
+  if (statusCode < 200 || statusCode >= 300) {
+    throw new Error("WhatsApp API failed: " + response.getContentText());
+  }
+
+  return statusCode;
 }
