@@ -1,8 +1,12 @@
 function checkPlacementEmails() {
   
 
-  //search for latest 10 emails in the inbox
-  const threads = GmailApp.search('in:inbox', 0, 10);
+  //This checks up to 50 recent inbox conversations from the last seven days.
+  const threads = GmailApp.search(
+  'in:inbox newer_than:7d',
+  0,
+  50
+);
 
   // Subjects that indicate a possible recruitment update
   const subjectSignals = [
