@@ -1,3 +1,4 @@
+const { Component } = require("react");
 
 function checkPlacementEmails() {
 
@@ -88,15 +89,19 @@ const processedSet = new Set(processedIds);
         Logger.log("Date: " + message.getDate());
 
        // Prepare WhatsApp notification
-        const notification =
-          "🚨 PLACEMENT ALERT 🚨\n\n" +
-          "Subject: " + message.getSubject() + "\n" +
-          "Sender: " + message.getFrom() + "\n" +
-          "Matched Keyword: " + matchedKeyword + "\n" +
-          "Date: " + message.getDate();
+        // const notification =
+        //   "🚨 PLACEMENT ALERT 🚨\n\n" +
+        //   "Subject: " + message.getSubject() + "\n" +
+        //   "Sender: " + message.getFrom() + "\n" +
+        //   "Matched Keyword: " + matchedKeyword + "\n" +
+        //   "Date: " + message.getDate();
 
         // Send WhatsApp notification
-        sendWhatsAppMessage(notification);
+        sendWhatsAppTemplate(
+          message.getSubject(),
+          message.getFrom(),
+          matchedKeyword
+        );
 
         // Mark email as processed only after successful sending
         processedIds.push(messageId);
@@ -174,4 +179,72 @@ function testWhatsAppMessage() {
   const message = "Hello! This is a test notification from my Gmail Placement Alert System.";
 
   sendWhatsAppMessage(message);
+}
+
+function sendWhatsAppTemplate(subject, sender, matchedKeyword){
+
+  const properties = PropertiesService.getScriptProperties();
+
+  const accessToken = properties.getProperty("WHATSAPP_ACCESS_TOKEN");
+  const phoneNumberId = properties.getProperty("WHATSAPP_PHONE_NUMBER_ID");
+  const recipientNumber = properties.getProperty("WHATSAPP_RECIPIENT_NUMBER");
+
+  const url = `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`;
+
+  const payload = {
+    messaging_product : "whatsapp",
+    recipient_type : "individual",
+    to : recipientNumber,
+    type : "template",
+
+    template : {
+      name : "placement_alert",
+      language : {
+        code : "en"
+      },
+      Component : [
+        {
+          type : "body",
+          parameters : [
+            { type: "text", text : subject},
+            { type: "text", text : sender},
+            { type: "text", text : matchedKeyword}
+          ] 
+        }
+      ]
+    }
+  };
+
+  const options = {
+    method : "post",
+    contentType : "application/json",
+    headers: {
+      Authorization: `Bearer ${accessToken}`
+    },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  };
+
+  const response = UrlFetchApp.fetch(url, options);
+
+  Logger.log("WhatsApp Template API Status: " + response.getResponseCode());
+  Logger.log("WhatsApp Template API Response: " + response.getContentText());
+
+  const statusCode = response.getResponseCode();
+
+  if(statusCode<200 || statusCode>=300){
+    throw new Error("WhatsApp Template API failed: " + response.getContentText());
+  }
+
+  return statusCode;
+}
+
+function testWhatsAppTemplate() {
+
+  sendWhatsAppTemplate(
+    "Google Recruitment - Interview Scheduled",
+    "careers@example.com",
+    "interview scheduled"
+  );
+
 }
