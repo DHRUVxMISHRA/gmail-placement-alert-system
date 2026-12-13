@@ -1,4 +1,4 @@
-const { Component } = require("react");
+
 
 function checkPlacementEmails() {
 
@@ -202,7 +202,7 @@ function sendWhatsAppTemplate(subject, sender, matchedKeyword){
       language : {
         code : "en"
       },
-      Component : [
+      components : [
         {
           type : "body",
           parameters : [
