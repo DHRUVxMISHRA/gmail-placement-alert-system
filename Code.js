@@ -1,8 +1,7 @@
-
-
 function checkPlacementEmails() {
+  
 
-  // Fetch the latest 10 email conversations from the inbox
+  //search for latest 10 emails in the inbox
   const threads = GmailApp.search('in:inbox', 0, 10);
 
   // Subjects that indicate a possible recruitment update
@@ -37,65 +36,76 @@ function checkPlacementEmails() {
     "personal interview"
   ];
 
-  // Retrieve previously processed email IDs
-const properties = PropertiesService.getScriptProperties();
+  //retreiving previously processed ids
+  const properties = PropertiesService.getScriptProperties();
 
-const processedIds = JSON.parse(
-  properties.getProperty("PROCESSED_PLACEMENT_EMAIL_IDS") || "[]"
-);
+  const processedIds = JSON.parse(
+    properties.getProperty("PROCESSED_PLACEMENT_EMAIL_IDS") || "[]"
+  );
 
-const processedSet = new Set(processedIds);
+  const processedSet = new Set(processedIds);
 
 
-  Logger.log("Checking placement-related emails...");
+  Logger.log("Checking placment-releated emails...");
+
+  //print the total number of email converstations found
   Logger.log("Total email threads found: " + threads.length);
 
-  // Iterate through each email conversation
-  threads.forEach(thread => {
+  //loop through each email conversation
+  threads.forEach(thread=>{
 
+    //get all message in the conversation
     const messages = thread.getMessages();
 
-    messages.forEach(message => {
-
+    messages.forEach(message=>{
+      
       const messageId = message.getId();
 
-  // Skip emails that have already been processed
-   if (processedSet.has(messageId)) {
-   return;
-  }
+      if(processedSet.has(messageId)){
+        return;
+      }
+
 
       const subject = message.getSubject().toLowerCase();
       const body = message.getPlainBody().toLowerCase();
 
-      // Check whether the subject looks recruitment-related
-      const relevantSubject = subjectSignals.some(keyword =>
-        subject.includes(keyword)
+      Logger.log("Checking email: " + message.getSubject());
+      Logger.log("Message ID: " + message.getId());
+      
+      //first checking if the subject looks recruitment related
+      const relevantSubject = subjectSignals.some(keyword=>
+      subject.includes(keyword)
       );
 
-      if (!relevantSubject) return;
+      if(!relevantSubject) return;
 
-      // Check for an actual placement update
-      const matchedKeyword = importantSignals.find(keyword =>
-        (subject + " " + body).includes(keyword)
+      Logger.log("Relevant subject: " + relevantSubject);
+
+      //then checking for an actual placement update
+      const matchedKeywords = importantSignals.find(keyword=>
+      (subject + " " + body).includes(keyword)
       );
 
-      if (matchedKeyword) {
+
+          if (matchedKeywords) {
 
         Logger.log("-----------------------------");
         Logger.log("PLACEMENT UPDATE FOUND!");
         Logger.log("Subject: " + message.getSubject());
         Logger.log("Sender: " + message.getFrom());
-        Logger.log("Matched keyword: " + matchedKeyword);
+        Logger.log("Matched keyword: " + matchedKeywords);
         Logger.log("Date: " + message.getDate());
 
-       // Prepare WhatsApp notification
-        // const notification =
-        //   "🚨 PLACEMENT ALERT 🚨\n\n" +
+
+        //prepare whatsapp notification
+        // const notification = 
+        // "🚨 PLACEMENT ALERT 🚨\n\n" +
         //   "Subject: " + message.getSubject() + "\n" +
         //   "Sender: " + message.getFrom() + "\n" +
-        //   "Matched Keyword: " + matchedKeyword + "\n" +
+        //   "Matched Keyword: " + matchedKeywords + "\n" +
         //   "Date: " + message.getDate();
 
+          
         // Send WhatsApp notification
         sendWhatsAppTemplate(
           message.getSubject(),
@@ -103,76 +113,84 @@ const processedSet = new Set(processedIds);
           matchedKeyword
         );
 
-        // Mark email as processed only after successful sending
-        processedIds.push(messageId);
-        processedSet.add(messageId);
 
-        Logger.log("WhatsApp notification sent successfully!");
+          //marking email as processed only after successful sending
+          processedIds.push(messageId);
+          processedSet.add(messageId);
+
+          Logger.log("WhatsApp notification sent successfully!");
+ 
+
       }
 
     });
 
   });
 
-  // Retain only the latest 200 processed email IDs
+  //retaining the the last 200 processed ids
   const recentIds = processedIds.slice(-200);
 
   properties.setProperty(
-  "PROCESSED_PLACEMENT_EMAIL_IDS",
-  JSON.stringify(recentIds)
-);
+    "PROCESSED_PLACEMENT_EMAIL_IDS",
+    JSON.stringify(recentIds)
+  );
 }
 
 
-function sendWhatsAppMessage(message) {
 
-  // Retrieve WhatsApp credentials from Script Properties
-  const properties = PropertiesService.getScriptProperties();
+function sendWhatsAppMessage(message){
 
-  const accessToken = properties.getProperty("WHATSAPP_ACCESS_TOKEN");
-  const phoneNumberId = properties.getProperty("WHATSAPP_PHONE_NUMBER_ID");
-  const recipientNumber = properties.getProperty("WHATSAPP_RECIPIENT_NUMBER");
+//getting whatsapp credentials from script properties
+const properties = PropertiesService.getScriptProperties();
 
-  // WhatsApp Cloud API endpoint
-  const url = `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`;
+const accessToken = properties.getProperty("WHATSAPP_ACCESS_TOKEN");
+const phoneNumberId = properties.getProperty("WHATSAPP_PHONE_NUMBER_ID");
+const recipientNumber = properties.getProperty("WHATSAPP_RECIPIENT_NUMBER");
 
-  // Prepare request payload
-  const payload = {
-    messaging_product: "whatsapp",
-    recipient_type: "individual",
-    to: recipientNumber,
-    type: "text",
-    text: {
-      preview_url: false,
-      body: message
-    }
-  };
+//whatsapp cloud api endpoint
+const url = `https://graph.facebook.com/v25.0/${phoneNumberId}/messages`;
 
-  // Configure HTTP request
-  const options = {
-    method: "post",
-    contentType: "application/json",
-    headers: {
-      Authorization: `Bearer ${accessToken}`
-    },
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  };
+//preparing message payload
+const payload = {
+  messaging_product : "whatsapp",
+  recipient_type : "individual",
+  to : recipientNumber,
+  type : "text",
+  text : {
+    preview_url : false,
+    body : message
+  }
+};
 
-  // Send WhatsApp message
-  const response = UrlFetchApp.fetch(url, options);
+//configuring http request
+const options = {
+  method : "post",
+  contentType : "application/json",
+  headers : {
+    Authorization: `Bearer ${accessToken}`
+  },
+  payload : JSON.stringify(payload),
+  muteHttpExceptions : true
+};
 
+//sending whatsapp message
+const response = UrlFetchApp.fetch(url, options);
+
+// Log API response
   Logger.log("WhatsApp API Status: " + response.getResponseCode());
   Logger.log("WhatsApp API Response: " + response.getContentText());
 
   const statusCode = response.getResponseCode();
 
-  if (statusCode < 200 || statusCode >= 300) {
-    throw new Error("WhatsApp API failed: " + response.getContentText());
-  }
-
-  return statusCode;
+if (statusCode < 200 || statusCode >= 300) {
+  throw new Error("WhatsApp API failed: " + response.getContentText());
 }
+
+return statusCode;
+
+}
+
+
 
 function testWhatsAppMessage() {
 
