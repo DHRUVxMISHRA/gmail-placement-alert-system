@@ -1,12 +1,26 @@
 function checkPlacementEmails() {
   
 
-  //This checks up to 50 recent inbox conversations from the last seven days.
+  // Gmail filters relevant subjects before Apps Script retrieves messages.
+  // Checks up to 20 matching inbox conversations from the last day.
+  const searchQuery =
+    'in:inbox newer_than:1d {' +
+    'subject:offer ' +
+    'subject:shortlisted ' +
+    'subject:"next round" ' +
+    'subject:interview ' +
+    'subject:assessment ' +
+    'subject:selection ' +
+    'subject:recruitment ' +
+    'subject:"application update" ' +
+    'subject:"technical round" ' +
+    'subject:"hr round"}';
+
   const threads = GmailApp.search(
-  'in:inbox newer_than:7d',
+  searchQuery,
   0,
-  50
-);
+  20
+ );
 
   // Subjects that indicate a possible recruitment update
   const subjectSignals = [
@@ -69,14 +83,14 @@ function checkPlacementEmails() {
         return;
       }
 
-
+      const originalSubject = message.getSubject();
       const subject = message.getSubject().toLowerCase();
-      const body = message.getPlainBody().toLowerCase();
+      
 
-      Logger.log("Checking email: " + message.getSubject());
-      Logger.log("Message ID: " + message.getId());
+      Logger.log("Checking email: " + originalSubject);
       
       //first checking if the subject looks recruitment related
+      // Check subject before retrieving the email body.
       const relevantSubject = subjectSignals.some(keyword=>
       subject.includes(keyword)
       );
@@ -84,6 +98,9 @@ function checkPlacementEmails() {
       if(!relevantSubject) return;
 
       Logger.log("Relevant subject: " + relevantSubject);
+
+      // Fetch body only for relevant subjects.
+      const body = message.getPlainBody().toLowerCase();
 
       //then checking for an actual placement update
       const matchedKeywords = importantSignals.find(keyword=>
@@ -110,11 +127,11 @@ function checkPlacementEmails() {
         //   "Date: " + message.getDate();
 
           
-        // Send WhatsApp notification
+        // Send WhatsApp template notification.
         sendWhatsAppTemplate(
           message.getSubject(),
           message.getFrom(),
-          matchedKeyword
+          matchedKeywords
         );
 
 
@@ -122,7 +139,7 @@ function checkPlacementEmails() {
           processedIds.push(messageId);
           processedSet.add(messageId);
 
-          Logger.log("WhatsApp notification sent successfully!");
+          Logger.log("WhatsApp API accepted the notification request.");
  
 
       }
@@ -132,12 +149,14 @@ function checkPlacementEmails() {
   });
 
   //retaining the the last 200 processed ids
-  const recentIds = processedIds.slice(-200);
+  const recentIds = [...new Set(processedIds)].slice(-200);
 
   properties.setProperty(
     "PROCESSED_PLACEMENT_EMAIL_IDS",
     JSON.stringify(recentIds)
   );
+
+  Logger.log("Placement email scan completed.");
 }
 
 
@@ -270,3 +289,4 @@ function testWhatsAppTemplate() {
   );
 
 }
+
